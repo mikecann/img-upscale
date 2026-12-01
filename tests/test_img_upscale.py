@@ -171,6 +171,13 @@ class ImgUpscaleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.module.normalize_tile_size_choice("250")
 
+    def test_smallest_tile_size_leaves_room_past_the_overlap(self):
+        # 64 is all overlap (32 a side), so tiling it used to crash after validation passed.
+        with self.assertRaises(ValueError):
+            self.module.normalize_tile_size_choice("64")
+        size = self.module.normalize_tile_size_choice("72")
+        self.assertEqual([0, 8, 16], self.module.build_tile_starts(length=88, tile_size=size, tile_overlap=32))
+
     def test_build_tile_starts_covers_dimension(self):
         self.assertEqual([0], self.module.build_tile_starts(length=128, tile_size=256, tile_overlap=32))
         self.assertEqual([0, 144], self.module.build_tile_starts(length=400, tile_size=256, tile_overlap=32))
