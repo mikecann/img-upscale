@@ -190,6 +190,40 @@ class ImgUpscaleTests(unittest.TestCase):
         self.assertIn("realesrgan-x4plus", command)
         self.assertEqual("4", command[-1])
 
+    def test_load_input_image_applies_exif_orientation(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "phone.jpg"
+            exif = Image.Exif()
+            exif[0x0112] = 6  # stored sideways, shown rotated 90 degrees
+            Image.new("RGB", (40, 20), "red").save(path, exif=exif)
+            image, alpha = self.module.load_input_image(input_path=path)
+        self.assertEqual((20, 40), image.size)
+        self.assertIsNone(alpha)
+
+    def test_load_input_image_keeps_palette_transparency(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "icon.png"
+            Image.new("P", (8, 8), 0).save(path, transparency=0)
+            _image, alpha = self.module.load_input_image(input_path=path)
+        self.assertIsNotNone(alpha)
+        self.assertEqual((0, 0), alpha.getextrema())
+
+    def test_save_output_image_keeps_the_colour_profile(self):
+        from PIL import Image, ImageCms
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "out.jpg"
+            self.module.save_output_image(image=Image.new("RGB", (4, 4)), output_path=path, icc_profile=profile)
+            with Image.open(path) as saved:
+                self.assertEqual(profile, saved.info.get("icc_profile"))
+
+    def test_scale_prompt_without_a_terminal_uses_the_default(self):
+        from unittest.mock import patch
+        with patch("builtins.input", side_effect=EOFError), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(2, self.module.prompt_for_scale())
+
     def test_dependency_help_uses_standalone_setup(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

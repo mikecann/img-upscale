@@ -68,7 +68,12 @@ def normalize_tile_size_choice(raw_choice: str) -> int | None:
 
 def prompt_for_scale() -> int:
     while True:
-        raw_choice = input("Upscale factor [2 or 4, default 2]: ")
+        try:
+            raw_choice = input("Upscale factor [2 or 4, default 2]: ")
+        except EOFError:
+            # No terminal to ask (an agent, a pipe): same as pressing Enter.
+            print("\nNo --scale given and nothing to answer the prompt; using 2x.")
+            return 2
         try:
             return normalize_scale_choice(raw_choice)
         except ValueError:
@@ -220,7 +225,14 @@ def load_input_image(*, input_path: pathlib.Path):
         print_missing_quality_dependency_help()
         raise
 
-    image = Image.open(input_path)
+    from PIL import ImageOps
+
+    # Phone photos are stored sideways with an EXIF orientation tag, and the
+    # output is a new image without that tag, so apply it here.
+    image = ImageOps.exif_transpose(Image.open(input_path))
+    # A palette (or single-colour) transparency has no A band until converted.
+    if "transparency" in image.info:
+        image = image.convert("RGBA")
     if "A" not in image.getbands():
         return image.convert("RGB"), None
 
@@ -329,7 +341,7 @@ def attach_alpha_if_needed(*, image, alpha_channel):
     return image
 
 
-def save_output_image(*, image, output_path: pathlib.Path) -> None:
+def save_output_image(*, image, output_path: pathlib.Path, icc_profile: bytes | None = None) -> None:
     output_suffix = output_path.suffix.lower()
     if output_suffix in {".jpg", ".jpeg"} and image.mode != "RGB":
         image = image.convert("RGB")
@@ -337,6 +349,10 @@ def save_output_image(*, image, output_path: pathlib.Path) -> None:
     save_kwargs = {}
     if output_suffix in {".jpg", ".jpeg"}:
         save_kwargs = {"quality": 95}
+    # Pillow only writes a colour profile it's given, so a Display P3 photo
+    # would otherwise come out read as sRGB and look duller.
+    if icc_profile:
+        save_kwargs["icc_profile"] = icc_profile
 
     image.save(output_path, **save_kwargs)
 
@@ -449,7 +465,7 @@ def run_quality_upscale(
         )
 
     output_image = attach_alpha_if_needed(image=current_image, alpha_channel=alpha_channel)
-    save_output_image(image=output_image, output_path=output_path)
+    save_output_image(image=output_image, output_path=output_path, icc_profile=input_image.info.get("icc_profile"))
 
     print()
     print("Upscale complete!")
