@@ -55,6 +55,15 @@ class PosixInstallerTests(unittest.TestCase):
                 result.stdout.splitlines(),
             )
 
+    def test_install_refuses_to_replace_an_existing_command(self):
+        with tempfile.TemporaryDirectory(prefix="img-upscale install ") as temp:
+            bin_dir = pathlib.Path(temp)
+            existing = bin_dir / "img-upscale"
+            existing.write_text("existing command")
+            result = subprocess.run(["bash", str(REPO_DIR / "install.sh"), str(bin_dir)], capture_output=True, text=True)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual("existing command", existing.read_text())
+
     def test_invalid_option_does_not_install(self):
         result = subprocess.run(
             ["bash", str(REPO_DIR / "install.sh"), "--unknown"],
