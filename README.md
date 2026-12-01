@@ -83,8 +83,7 @@ img-upscale photo.png --backend fast --scale 4
 ```
 
 With no `--scale`, it asks for a scale in the console. Enter `2`, `4`, `8` or
-`16`, or press Enter for `2x`. The existing prompt text only mentions `2` and `4`,
-but all four values work.
+`16`, or press Enter for `2x`. With no terminal to answer, it uses `2x`.
 
 On Windows, right-click an image file and choose **Mike's Tools > Upscale Image**.
 On Windows 11, click **Show more options** first to get the classic menu.
@@ -107,7 +106,7 @@ The default `quality` backend needs `torch`, `transformers`, `huggingface-hub`,
 
 Quality inference uses CUDA when available and CPU otherwise, including on macOS.
 The default is 512-pixel tiles with 32-pixel overlap. Try `--tile-size 256` if
-you run out of memory. Tile sizes must be at least 64 and a multiple of 8.
+you run out of memory. Tile sizes must be at least 72 and a multiple of 8.
 Large scales take more time and memory as each step processes a larger image.
 
 The optional `fast` backend uses `realesrgan-x4plus`. On Windows, extract

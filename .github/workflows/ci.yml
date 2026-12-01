@@ -23,7 +23,7 @@ jobs:
       - name: Shell syntax and launcher
         if: runner.os == 'macOS'
         run: |
-          bash -n install.sh img-upscale
+          for f in install.sh img-upscale; do bash -n "$f"; done
           bash img-upscale --help
       - name: Parse every PowerShell script
         if: runner.os == 'Windows'

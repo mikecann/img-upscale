@@ -61,7 +61,8 @@ def normalize_tile_size_choice(raw_choice: str) -> int | None:
         raise ValueError(f"Unsupported tile size: {raw_choice}")
 
     tile_size = int(choice)
-    if tile_size < 64 or tile_size % 8 != 0:
+    # Each tile is padded by the overlap on both sides, so it must be bigger than that.
+    if tile_size <= 2 * DEFAULT_TILE_OVERLAP or tile_size % 8 != 0:
         raise ValueError(f"Unsupported tile size: {raw_choice}")
     return tile_size
 
@@ -69,7 +70,7 @@ def normalize_tile_size_choice(raw_choice: str) -> int | None:
 def prompt_for_scale() -> int:
     while True:
         try:
-            raw_choice = input("Upscale factor [2 or 4, default 2]: ")
+            raw_choice = input("Upscale factor [2, 4, 8 or 16, default 2]: ")
         except EOFError:
             # No terminal to ask (an agent, a pipe): same as pressing Enter.
             print("\nNo --scale given and nothing to answer the prompt; using 2x.")
@@ -77,7 +78,7 @@ def prompt_for_scale() -> int:
         try:
             return normalize_scale_choice(raw_choice)
         except ValueError:
-            print("Please enter 2, 4, x2, x4, or just press Enter for 2x.")
+            print("Please enter 2, 4, 8 or 16 (or x2, x4, x8, x16), or press Enter for 2x.")
 
 
 def build_default_output_path(*, input_path: pathlib.Path, scale: int) -> pathlib.Path:
@@ -480,7 +481,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--scale",
         choices=["2", "4", "8", "16"],
-        help="Upscale factor. If omitted, the tool asks in the CMD window.",
+        help="Upscale factor. If omitted, the tool asks; with no terminal to ask, it uses 2.",
     )
     parser.add_argument(
         "--backend",
@@ -491,7 +492,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--tile-size",
         default="auto",
-        help="Quality backend tile size. Use auto or a multiple of 8 like 256 or 512.",
+        help="Quality backend tile size. Use auto or a multiple of 8 from 72 up, like 256 or 512.",
     )
     return parser.parse_args(argv)
 
